@@ -1,4 +1,4 @@
-# Novena de Aguinaldos · SOLVEX Navidad 2026 (versión 3)
+# Novena de Aguinaldos · SOLVEX Navidad 2026 (versión 4)
 
 Edición familiar de espiritualidad católica inspirada en la Renovación Carismática, del 16 al 24 de diciembre: 15 momentos diarios, oraciones tradicionales, 12 gozos, invocación al Espíritu Santo, alabanza, referencia y paráfrasis de dos pasajes bíblicos, lectio divina, silencio, meditaciones, intercesiones, compromiso y oración final. Cancionero de diez piezas (seis villancicos y cuatro nuevas alabanzas originales) con melodías y acompañamiento instrumental sintetizados con Web Audio. El progreso y los ajustes anteriores se migran al almacenamiento local de la versión 3. No requiere registro.
 
@@ -13,4 +13,7 @@ Edición familiar de espiritualidad católica inspirada en la Renovación Carism
 Las lecturas son paráfrasis propias, no transcripciones litúrgicas; las meditaciones, intercesiones y nuevas alabanzas son originales. Aplicación devocional independiente, sin aprobación oficial del Vaticano ni CHARIS, y no sustituye la liturgia ni los sacramentos. Las expresiones de oración son siempre libres.
 
 ## Despliegue
-El directorio dist es estático y no requiere backend ni dependencias. Voz y música dependen de la compatibilidad del navegador. Se conservan las imágenes y la identidad navideña SOLVEX de la edición anterior.
+El sitio es estático (directorio dist en el repositorio de alojamiento y raíz en GitHub Pages) y no requiere backend ni dependencias. Voz y música dependen de la compatibilidad del navegador. Se conservan las imágenes y la identidad navideña SOLVEX de la edición anterior.
+
+## Compartir
+Cada botón de WhatsApp abre el selector de conversación con un saludo de SOLVEX y la URL pública canónica: https://jebernalc12-bit.github.io/SOLVEX-Navidad/ . La persona elige el destinatario y confirma el envío. Se incluyen metadatos Open Graph con imagen JPEG para las vistas previas compatibles.

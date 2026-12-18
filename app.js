@@ -196,15 +196,9 @@ function speak(){
 function finishDay(){
  stopEverything();done.add(day);resume[day]=0;save();$("completion-title").textContent=done.size===9?"¡Novena completada!":"¡Día "+(day+1)+" completado!";
  $("completion-text").textContent=done.size===9?"Nueve días de oración, esperanza y amor. Que Jesús nazca en tu corazón. ¡Feliz Navidad de parte de SOLVEX!":"Has realizado "+done.size+" de 9 días. Que el Niño Jesús bendiga tu familia y tu hogar.";
- const actions=$("completion-actions");actions.replaceChildren(button("outline","Volver al calendario",chooseHome));if(day<8)actions.append(button("gold-btn","Comenzar día "+(day+2),()=>openDay(day+1,0)));else actions.append(button("gold-btn","Compartir saludo",share));setView("completion");
+ const actions=$("completion-actions");actions.replaceChildren(button("outline","Volver al calendario",chooseHome));if(day<8)actions.append(button("gold-btn","Comenzar día "+(day+2),()=>openDay(day+1,0)));const wa=$("share").cloneNode(true);wa.removeAttribute("id");wa.classList.remove("toolbar");wa.querySelector("span").textContent="Compartir novena por WhatsApp";actions.append(wa);setView("completion");
 }
-async function share(){
- const url=location.origin+location.pathname;
- const msg="🎄 SOLVEX SYSTEM JB S.A.S. te desea una Feliz Navidad y un próspero 2027. Celebremos juntos la Novena de Aguinaldos: en el Espíritu Santo, con la Palabra, oraciones, gozos y cantos de alabanza.";
- if(navigator.share){try{await navigator.share({title:"Novena de Navidad SOLVEX",text:msg,url});return}catch(e){if(e.name==="AbortError")return}}
- window.open("https://wa.me/?text="+encodeURIComponent(msg+"\n"+url),"_blank","noopener,noreferrer");
-}
-document.querySelectorAll("[data-home]").forEach(x=>x.addEventListener("click",chooseHome));document.querySelectorAll("[data-open]").forEach(x=>x.addEventListener("click",openDefault));document.querySelectorAll("[data-songs]").forEach(x=>x.addEventListener("click",goSongs));document.querySelectorAll("[data-share]").forEach(x=>x.addEventListener("click",share));$("share").onclick=share;$("resume-today").onclick=()=>openDay(today);
+document.querySelectorAll("[data-home]").forEach(x=>x.addEventListener("click",chooseHome));document.querySelectorAll("[data-open]").forEach(x=>x.addEventListener("click",openDefault));document.querySelectorAll("[data-songs]").forEach(x=>x.addEventListener("click",goSongs));$("resume-today").onclick=()=>openDay(today);
 $("day-back").onclick=()=>openDay(day-1);$("day-next").onclick=()=>openDay(day+1);
 function advanceMoment(){const a=new Set(Array.isArray(passed[day])?passed[day]:[]);a.add(step);passed[day]=[...a];setStep(step+1)}
 $("prev").onclick=()=>standaloneSongs?chooseHome():setStep(step-1);$("next").onclick=()=>standaloneSongs?openDay(day):step===LAST_STEP?finishDay():advanceMoment();$("read-aloud").onclick=speak;
