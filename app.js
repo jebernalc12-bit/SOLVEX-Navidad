@@ -15,7 +15,7 @@ const realToday=Number(dateParts.year)===2026&&Number(dateParts.month)===12&&tod
 const today=Number(dateParts.year)>2026||Number(dateParts.year)===2026&&Number(dateParts.month)===12&&todayPart>24?8:realToday?todayPart-16:0;
 const clamp=(x,a,b)=>Math.max(a,Math.min(b,Number.isFinite(Number(x))?Number(x):a));
 let day=today,step=clamp(resume[today]||0,0,LAST_STEP),verse=0,allGozos=false,song=0,view="home",font=clamp(persisted.font||1.15,1,1.65);
-let audioCtx=null,musicState=null,speechActive=false,speechToken=0,toastTimer,silenceTimer=null,silenceSeconds=60,songFilter="Todos",volume=clamp(persisted.volume??65,0,100);
+let audioCtx=null,musicState=null,speechActive=false,speechToken=0,toastTimer,silenceTimer=null,silenceSeconds=60,songFilter="Todos",musicMode="spotify",spotifySelection=0,spotifyLoaded=false,volume=clamp(persisted.volume??65,0,100);
 function save(){try{localStorage.setItem(STORE,JSON.stringify({done:[...done],resume,font,passed,prayerCounts,volume}))}catch{}}
 function notify(t){$("toast").textContent=t;$("toast").classList.add("show");clearTimeout(toastTimer);toastTimer=setTimeout(()=>$("toast").classList.remove("show"),3500)}
 function element(tag,cls,txt){const n=document.createElement(tag);if(cls)n.className=cls;if(txt!==undefined)n.textContent=txt;return n}
@@ -27,11 +27,12 @@ function focusReading(){requestAnimationFrame(()=>$("reading-title").focus({prev
 function setView(v){view=v;$("home").hidden=v!=="home";$("experience").hidden=v!=="experience";$("completion").hidden=v!=="completion";if(v==="home")renderHome();scrollTop()}
 function stopSpeech(){speechToken++;if("speechSynthesis"in window)window.speechSynthesis.cancel();speechActive=false;if($("read-aloud")){$("read-aloud").classList.remove("playing");$("read-aloud").innerHTML="▶ <span>Escuchar</span>";$("read-aloud").setAttribute("aria-label","Escuchar lectura")}}
 function stopMusic(){if(musicState){musicState.stopped=true;clearInterval(musicState.timer);musicState.nodes.forEach(n=>{try{n.stop()}catch{}});try{musicState.master.disconnect()}catch{};musicState=null}updatePlayer(0,false)}
-function stopEverything(){stopSpeech();stopMusic();stopSilence(true)}
+function stopSpotify(){const frame=$("spotify-player-frame");if(frame)frame.remove();spotifyLoaded=false}
+function stopEverything(){stopSpeech();stopMusic();stopSpotify();stopSilence(true)}
 function chooseHome(e){e?.preventDefault();stopEverything();standaloneSongs=false;setView("home");history.replaceState(null,"",location.pathname+location.search.replace(/([?&])dia=\d+(&|$)/,"$1").replace(/[?&]$/,"")+"#inicio")}
 function openDay(i,s=undefined){stopEverything();standaloneSongs=false;day=clamp(i,0,8);step=clamp(s===undefined?(resume[day]||0):s,0,LAST_STEP);verse=0;allGozos=false;setView("experience");renderExperience();history.replaceState(null,"",location.pathname+"?dia="+(day+16)+"#novena");focusReading()}
 function setStep(i){stopEverything();step=clamp(i,0,LAST_STEP);verse=0;allGozos=false;resume[day]=step;save();renderExperience();scrollTop();focusReading()}
-function goSongs(e){e?.preventDefault();stopEverything();if(view!=="experience")day=today;standaloneSongs=true;step=SONG_STEP;setView("experience");renderExperience();history.replaceState(null,"",location.pathname+"#cancionero");focusReading()}
+function goSongs(e){e?.preventDefault();stopEverything();musicMode="spotify";spotifySelection=0;if(view!=="experience")day=today;standaloneSongs=true;step=SONG_STEP;setView("experience");renderExperience();history.replaceState(null,"",location.pathname+"#cancionero");focusReading()}
 function openDefault(e){e?.preventDefault();openDay(today)}
 function setFont(n){font=clamp(n,1,1.65);document.documentElement.style.setProperty("--reader-size",font+"rem");save();$("font-less").disabled=font<=1.001;$("font-more").disabled=font>=1.649}
 function dateCard(i,quick=false){
@@ -140,7 +141,61 @@ function renderGozos(b){
 }
 function selectSong(i){stopMusic();song=clamp(i,0,SONGS.length-1);renderMoment()}
 function visibleSongs(){return SONGS.map((_,i)=>i).filter(i=>songFilter==="Todos"||SONGS[i].category===songFilter)}
+// Grabaciones de terceros: únicamente mediante el reproductor oficial o enlace de Spotify.
+const SPOTIFY_REPERTOIRE=[
+ {kind:"playlist",id:"52VnHzs3AQSyuv029ODTMg",title:"Villancicos Tradicionales",detail:"Playlist compartida por la dirección de SOLVEX",mood:"Selección principal"},
+ {kind:"track",id:"78EHaQHKjJPx7vshRpEwFP",title:"Pastores Venid",detail:"20 Villancicos Tradicionales, Vol. 1 · 1:42",mood:"Alegre · Bienvenida"},
+ {kind:"track",id:"5spybRTcgAvFJFVXyoadsP",title:"Ha Nacido el Niño",detail:"20 Villancicos Tradicionales, Vol. 1 · 2:04",mood:"Alegre · Natividad"},
+ {kind:"track",id:"0OEd8kcN6R53Rd30nD22U1",title:"Dulce Jesús Mío",detail:"20 Villancicos Tradicionales, Vol. 2 · 2:45",mood:"Oración al Niño"},
+ {kind:"track",id:"4Yvjp1M0SxoKQ6JJEX8dEn",title:"La Nanita Nana",detail:"Los Niños Cantores de Navidad - Vol. 1 · 2:46",mood:"Tierno · Pesebre"},
+ {kind:"track",id:"0TTMCgTnUIsQDfIoLErIip",title:"A la Huella Huella (Peregrinación)",detail:"20 Villancicos Tradicionales, Vol. 2 · 2:43",mood:"Camino a Belén"}
+];
+function spotifyLink(item,cls,label){
+ const a=element("a",cls,label);a.href="https://open.spotify.com/"+item.kind+"/"+item.id;a.target="_blank";a.rel="noopener noreferrer";return a
+}
+function renderSpotify(b){
+ const cover=element("section","spotify-feature"),head=element("div","spotify-feature-head"),art=element("div","spotify-art","♫");art.setAttribute("aria-hidden","true");
+ const heading=element("div","spotify-feature-copy");heading.append(element("span","spotify-kicker","VILLANCICOS TRADICIONALES"),element("h3","","Los Niños Cantores de Navidad"),paragraph("Cantemos con alegría en torno al pesebre, con la selección musical recomendada por la dirección de SOLVEX."));
+ head.append(art,heading);cover.append(head);
+ const current=SPOTIFY_REPERTOIRE[spotifySelection];
+ const player=element("div","spotify-player-panel");player.id="spotify-player-panel";
+ const title=element("div","spotify-player-heading");title.append(element("div","spotify-kicker",current.mood),element("h4","",current.title),paragraph(current.detail));player.append(title);
+ const host=element("div","spotify-embed-host");host.id="spotify-embed-host";
+ const controls=element("div","spotify-player-actions");
+ const load=button("spotify-button",spotifyLoaded?"Cerrar reproductor":"Escuchar aquí en Spotify",()=>{
+   stopSpeech();stopMusic();
+   if(spotifyLoaded){stopSpotify();renderMoment();return}
+   spotifyLoaded=true;renderMoment()
+ });
+ if(spotifyLoaded){
+   const frame=element("iframe","spotify-frame");frame.id="spotify-player-frame";frame.title=current.title+" · Reproductor de Spotify";frame.src="https://open.spotify.com/embed/"+current.kind+"/"+current.id+"?utm_source=generator&theme=0";frame.width="100%";frame.height=current.kind==="playlist"?"380":"152";frame.allow="autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture";frame.setAttribute("allowfullscreen","");frame.loading="lazy";frame.referrerPolicy="strict-origin-when-cross-origin";host.append(frame)
+ }else{const hint=element("div","spotify-placeholder");hint.append(element("span","spotify-play-symbol","▶"),paragraph("Activa el reproductor oficial para escuchar esta selección. No inicia música automáticamente."));host.append(hint)}
+ controls.append(load,spotifyLink(current,"spotify-open","Abrir en Spotify"));
+ player.append(host,controls,paragraph("Spotify reproduce sus propias grabaciones. Puede ofrecer solo una vista previa o requerir iniciar sesión; si el reproductor no carga, usa «Abrir en Spotify».","spotify-note"));
+ cover.append(player);b.append(cover);
+ const sub=element("div","spotify-library-head");sub.append(element("h3","","Canciones recomendadas"),paragraph("Selección complementaria del mismo intérprete; elige una canción o vuelve a la playlist completa."));
+ b.append(sub);
+ const list=element("div","spotify-track-list");
+ SPOTIFY_REPERTOIRE.forEach((item,i)=>{
+  const row=element("div","spotify-track"+(i===spotifySelection?" selected":""));
+  const select=button("spotify-track-select","",()=>{stopSpeech();stopMusic();stopSpotify();spotifySelection=i;spotifyLoaded=true;renderMoment();$("spotify-player-panel")?.scrollIntoView({block:"nearest",behavior:"smooth"})});
+  select.setAttribute("aria-pressed",String(i===spotifySelection));select.setAttribute("aria-label","Seleccionar "+item.title);
+  const symbol=element("span","spotify-track-symbol",i===0?"♫":"▶");symbol.setAttribute("aria-hidden","true");
+  const info=element("span","spotify-track-info");info.append(element("b","",item.title),element("small","",item.mood));
+  select.append(symbol,info);const external=spotifyLink(item,"spotify-track-link","Spotify");external.setAttribute("aria-label","Abrir "+item.title+" en Spotify");row.append(select,external);list.append(row)
+ });
+ b.append(list);
+}
 function renderSongs(b){
+ const modes=element("div","music-modes");modes.setAttribute("role","group");modes.setAttribute("aria-label","Elegir modalidad de cantos");
+ [["spotify","♫ Villancicos en Spotify"],["instrumental","Instrumentales y letras"]].forEach(([key,label])=>{
+  const tab=button("music-mode"+(musicMode===key?" active":""),label,()=>{if(musicMode===key)return;stopSpeech();stopMusic();stopSpotify();musicMode=key;renderMoment()});
+  tab.setAttribute("aria-pressed",String(musicMode===key));modes.append(tab)
+ });b.append(modes);
+ if(musicMode==="spotify"){renderSpotify(b);return}
+ renderInstrumentalSongs(b)
+}
+function renderInstrumentalSongs(b){
  b.append(paragraph("Canta libremente, escucha o acompaña en silencio. Los acompañamientos son instrumentales, con melodías históricas y composiciones nuevas; se repiten para las estrofas y se generan en el navegador.","text-small"));
  const filters=element("div","song-filters");["Todos","Alabanza","Villancicos"].forEach(category=>{const f=button("song-filter"+(songFilter===category?" active":""),category,()=>{stopMusic();songFilter=category;if(!visibleSongs().includes(song))song=visibleSongs()[0];renderMoment()});f.setAttribute("aria-pressed",String(songFilter===category));filters.append(f)});b.append(filters);
  const indices=visibleSongs(),list=element("div","song-list");indices.forEach(i=>{const s=SONGS[i],btn=button("song-option"+(song===i?" active":""),"",()=>selectSong(i));const box=element("div");box.append(element("b","",s.title),element("span","",s.category+" · Letra + melodía"));btn.append(element("div","music-note","♫"),box);btn.setAttribute("aria-pressed",String(i===song));list.append(btn)});b.append(list);
@@ -161,7 +216,7 @@ async function playSong(){
  stopSpeech();if(musicState){stopMusic();return}
  const Audio=window.AudioContext||window.webkitAudioContext;if(!Audio){notify("Este navegador no permite acompañamiento instrumental.");return}
  try{
-  audioCtx=audioCtx||new Audio();const which=song;await audioCtx.resume();if(view!=="experience"||step!==SONG_STEP||song!==which||musicState)return;
+  audioCtx=audioCtx||new Audio();const which=song;await audioCtx.resume();if(view!=="experience"||step!==SONG_STEP||musicMode!=="instrumental"||song!==which||musicState)return;
   const s=SONGS[which],notes=parseNotes(s),master=audioCtx.createGain();master.gain.value=volume/100*.54;master.connect(audioCtx.destination);const start=audioCtx.currentTime+.04,total=songDuration(s);let offset=0;
   const state={nodes:[],master,start,total,stopped:false,timer:null};musicState=state;
   notes.forEach(({f,duration})=>{if(f>0){const o=audioCtx.createOscillator(),g=audioCtx.createGain();o.type="sine";o.frequency.value=f;const t=start+offset;g.gain.setValueAtTime(.0001,t);g.gain.exponentialRampToValueAtTime(.23,t+.018);g.gain.exponentialRampToValueAtTime(.0001,t+Math.max(.1,duration*.90));o.connect(g);g.connect(master);o.start(t);o.stop(t+Math.max(.11,duration*.96));state.nodes.push(o);
